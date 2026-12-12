@@ -54,7 +54,8 @@ def test_approval_and_publication(client):
     assert client.post(p+'/unpublish').status_code==200
     assert client.get('/api/catalog/export').json()['episodes']==[]
 
-def test_costs_and_jobs(client):
+def test_costs_and_jobs(client, monkeypatch):
+    monkeypatch.setattr('studio.main.ollama_status', lambda: {'engine':'ollama','enabled':False,'mode':'local_offline','models':[]})
     s,_,ep=make_episode(client)
     assert client.post('/api/costs',json={'episode_id':ep['id'],'category':'GPU','cents':1250}).json()['series_id']==s['id']
     assert client.get('/api/dashboard').json()['cost_cents']==1250

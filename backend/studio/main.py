@@ -5,6 +5,7 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Request
 from fastapi.responses import FileResponse, JSONResponse
 from .db import Database
+from .integrations import ollama_status
 from .models import SeriesInput, SeasonInput, EpisodeInput, StatusInput, CharacterInput, CostInput, JobInput
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -163,7 +164,8 @@ def create_app(data_dir: Path | None = None):
     def create_job(body:JobInput):
         require('episodes',body.episode_id); return db.insert('jobs',body.model_dump())
     @app.get('/api/integrations')
-    def integrations(): return [{'engine':x,'enabled':False,'mode':'not_configured'} for x in ('ollama','qwen-image','wan','ltx','tts','ffmpeg','comfyui','gpu-cloud','mobile-backend')]
+    def integrations():
+        return [ollama_status(), *[{'engine':x,'enabled':False,'mode':'not_configured'} for x in ('qwen-image','wan','ltx','tts','ffmpeg','comfyui','gpu-cloud','mobile-backend')]]
 
     @app.post('/api/episodes/{id}/publish')
     def publish(id:int):

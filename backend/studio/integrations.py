@@ -1,4 +1,6 @@
-"""Future adapter contracts only. No external calls or paid jobs are implemented."""
+"""Local service discovery and future adapter contracts. No paid jobs are implemented."""
+import json
+from http.client import HTTPConnection, HTTPException
 from typing import Protocol, TypedDict
 
 class GenerationRequest(TypedDict):
@@ -23,3 +25,23 @@ class GPUProvider(Protocol):
 
 class CatalogPublisher(Protocol):
     def publish(self, catalog: dict) -> str: ...
+
+
+def ollama_status():
+    """Probe only the local Ollama API; never generate or download models."""
+    result = {'engine': 'ollama', 'enabled': False, 'mode': 'local_offline', 'models': []}
+    conn = HTTPConnection('127.0.0.1', 11434, timeout=1.5)
+    try:
+        conn.request('GET', '/api/tags')
+        response = conn.getresponse()
+        if response.status != 200:
+            return result
+        raw = json.loads(response.read(1024 * 1024))
+        if not isinstance(raw, dict) or not isinstance(raw.get('models'), list):
+            return result
+        models = [m['name'] for m in raw['models'] if isinstance(m, dict) and isinstance(m.get('name'), str) and m['name']]
+        return {**result, 'enabled': bool(models), 'mode': 'local_online' if models else 'local_no_models', 'models': models}
+    except (OSError, HTTPException, ValueError):
+        return result
+    finally:
+        conn.close()
